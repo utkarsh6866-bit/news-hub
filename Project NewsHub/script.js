@@ -1,4 +1,4 @@
-const API_KEY = "69dd60058489444fa7abc571f3b0e4c2";
+const API_KEY = "de19cdc7f95c9430189a790e11b3c7f4";
 
 const newsContainer = document.getElementById("newsContainer");
 const loader = document.getElementById("loader");
@@ -9,9 +9,9 @@ const themeToggle = document.getElementById("themeToggle");
 
 let currentCategory = "general";
 
-
+// ====================
 // Theme Functions
-
+// ====================
 
 function loadTheme() {
   const savedTheme = localStorage.getItem("theme");
@@ -36,8 +36,9 @@ themeToggle.addEventListener("click", () => {
   }
 });
 
-
+// ====================
 // Loader Functions
+// ====================
 
 function showLoader() {
   loader.classList.remove("hidden");
@@ -47,9 +48,9 @@ function hideLoader() {
   loader.classList.add("hidden");
 }
 
-
+// ====================
 // Error Functions
-
+// ====================
 
 function showError(message) {
   errorBox.textContent = message;
@@ -60,9 +61,9 @@ function hideError() {
   errorBox.classList.add("hidden");
 }
 
-
+// ====================
 // Cache Functions
-
+// ====================
 
 function saveCache(data) {
   localStorage.setItem("cachedNews", JSON.stringify(data));
@@ -81,7 +82,8 @@ function loadCache() {
 // ====================
 
 async function fetchTopHeadlines(category = "general") {
-  const url = `https://newsapi.org/v2/top-headlines?country=us&category=${category}&apiKey=${API_KEY}`;
+  const url =
+    `https://gnews.io/api/v4/top-headlines?category=${category}&lang=en&country=us&max=10&apikey=${API_KEY}`;
 
   try {
     showLoader();
@@ -95,13 +97,13 @@ async function fetchTopHeadlines(category = "general") {
 
     const data = await response.json();
 
-    if (!data.articles.length) {
+    if (!data.articles || data.articles.length === 0) {
       throw new Error("No news found.");
     }
 
     saveCache(data.articles);
-
     renderArticles(data.articles);
+
   } catch (error) {
     showError(error.message);
   } finally {
@@ -109,12 +111,15 @@ async function fetchTopHeadlines(category = "general") {
   }
 }
 
-
+// ====================
 // Search News
-
+// ====================
 
 async function searchNews(keyword) {
-  const url = `https://newsapi.org/v2/everything?q=${keyword}&sortBy=publishedAt&apiKey=${API_KEY}`;
+  const url =
+    `https://gnews.io/api/v4/search?q=${encodeURIComponent(
+      keyword
+    )}&lang=en&max=10&apikey=${API_KEY}`;
 
   try {
     showLoader();
@@ -128,11 +133,12 @@ async function searchNews(keyword) {
 
     const data = await response.json();
 
-    if (!data.articles.length) {
+    if (!data.articles || data.articles.length === 0) {
       throw new Error("No matching articles found.");
     }
 
     renderArticles(data.articles);
+
   } catch (error) {
     showError(error.message);
   } finally {
@@ -140,9 +146,9 @@ async function searchNews(keyword) {
   }
 }
 
-
+// ====================
 // Render Articles
-
+// ====================
 
 function renderArticles(articles) {
   newsContainer.innerHTML = "";
@@ -155,8 +161,8 @@ function renderArticles(articles) {
     card.innerHTML = `
       <img
         src="${
-          article.urlToImage ||
-          "https://via.placeholder.com/400x250"
+          article.image ||
+          "https://via.placeholder.com/400x250?text=No+Image"
         }"
         alt="news image"
       >
@@ -238,6 +244,4 @@ searchInput.addEventListener("input", () => {
 
 loadCache();
 fetchTopHeadlines();
-
-
 
