@@ -1,247 +1,200 @@
-const API_KEY = "de19cdc7f95c9430189a790e11b3c7f4";
+const API_KEY = "69dd60058489444fa7abc571f3b0e4c2";
 
 const newsContainer = document.getElementById("newsContainer");
 const loader = document.getElementById("loader");
-const errorBox = document.getElementById("error");
+const error = document.getElementById("error");
+const searchBtn = document.getElementById("searchBtn");
 const searchInput = document.getElementById("searchInput");
-const categoryButtons = document.querySelectorAll(".category-btn");
+const categoryButtons = document.querySelectorAll(".category");
 const themeToggle = document.getElementById("themeToggle");
 
-let currentCategory = "general";
+const BASE_URL = "https://newsapi.org/v2";
 
-// ====================
-// Theme Functions
-// ====================
+window.onload = () => {
+    loadTopHeadlines();
+};
 
-function loadTheme() {
-  const savedTheme = localStorage.getItem("theme");
+// Fetch News
+async function fetchNews(url){
 
-  if (savedTheme === "dark") {
-    document.body.classList.add("dark");
-    themeToggle.textContent = "☀️ Light Mode";
-  }
-}
+    try{
 
-loadTheme();
+        showLoader();
 
-themeToggle.addEventListener("click", () => {
-  document.body.classList.toggle("dark");
+        error.textContent="";
 
-  if (document.body.classList.contains("dark")) {
-    localStorage.setItem("theme", "dark");
-    themeToggle.textContent = "☀️ Light Mode";
-  } else {
-    localStorage.setItem("theme", "light");
-    themeToggle.textContent = "🌙 Dark Mode";
-  }
-});
+        const response=await fetch(url);
 
-// ====================
-// Loader Functions
-// ====================
+        if(!response.ok){
+            throw new Error("Failed to fetch news.");
+        }
 
-function showLoader() {
-  loader.classList.remove("hidden");
-}
+        const data=await response.json();
 
-function hideLoader() {
-  loader.classList.add("hidden");
-}
+        if(data.articles.length===0){
+            showError("No articles found.");
+            return;
+        }
 
-// ====================
-// Error Functions
-// ====================
+        displayNews(data.articles);
 
-function showError(message) {
-  errorBox.textContent = message;
-  errorBox.classList.remove("hidden");
-}
+        localStorage.setItem(
+            "cachedNews",
+            JSON.stringify(data.articles)
+        );
 
-function hideError() {
-  errorBox.classList.add("hidden");
-}
-
-// ====================
-// Cache Functions
-// ====================
-
-function saveCache(data) {
-  localStorage.setItem("cachedNews", JSON.stringify(data));
-}
-
-function loadCache() {
-  const cache = localStorage.getItem("cachedNews");
-
-  if (!cache) return;
-
-  renderArticles(JSON.parse(cache));
-}
-
-// ====================
-// Fetch Headlines
-// ====================
-
-async function fetchTopHeadlines(category = "general") {
-  const url =
-    `https://gnews.io/api/v4/top-headlines?category=${category}&lang=en&country=us&max=10&apikey=${API_KEY}`;
-
-  try {
-    showLoader();
-    hideError();
-
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error(`Request Failed: ${response.status}`);
     }
 
-    const data = await response.json();
+    catch(err){
 
-    if (!data.articles || data.articles.length === 0) {
-      throw new Error("No news found.");
+        const cache=localStorage.getItem("cachedNews");
+
+        if(cache){
+
+            displayNews(JSON.parse(cache));
+
+            showError("Showing cached news.");
+
+        }
+
+        else{
+
+            showError(err.message);
+
+        }
+
     }
 
-    saveCache(data.articles);
-    renderArticles(data.articles);
+    finally{
 
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    hideLoader();
-  }
+        hideLoader();
+
+    }
+
 }
 
-// ====================
-// Search News
-// ====================
+// Headlines
+function loadTopHeadlines(category="general"){
 
-async function searchNews(keyword) {
-  const url =
-    `https://gnews.io/api/v4/search?q=${encodeURIComponent(
-      keyword
-    )}&lang=en&max=10&apikey=${API_KEY}`;
+    const url=`${BASE_URL}/top-headlines?country=us&category=${category}&apiKey=${API_KEY}`;
 
-  try {
-    showLoader();
-    hideError();
+    fetchNews(url);
 
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error(`Request Failed: ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    if (!data.articles || data.articles.length === 0) {
-      throw new Error("No matching articles found.");
-    }
-
-    renderArticles(data.articles);
-
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    hideLoader();
-  }
 }
 
-// ====================
-// Render Articles
-// ====================
+// Search
+function searchNews(keyword){
 
-function renderArticles(articles) {
-  newsContainer.innerHTML = "";
+    const url=`${BASE_URL}/everything?q=${keyword}&sortBy=publishedAt&apiKey=${API_KEY}`;
 
-  articles.forEach((article) => {
-    const card = document.createElement("div");
+    fetchNews(url);
 
-    card.classList.add("card");
+}
 
-    card.innerHTML = `
-      <img
-        src="${
-          article.image ||
-          "https://via.placeholder.com/400x250?text=No+Image"
-        }"
-        alt="news image"
-      >
+// Display Cards
+function displayNews(articles){
 
-      <div class="card-content">
+    newsContainer.innerHTML="";
 
-        <h3>${article.title || "No Title"}</h3>
+    articles.forEach(article=>{
 
-        <p>
-          ${article.description || "No description available"}
-        </p>
+        const card=document.createElement("div");
 
-        <div class="meta">
-          <strong>
-            ${article.source?.name || "Unknown"}
-          </strong>
-          <br>
-          ${new Date(article.publishedAt).toLocaleString()}
+        card.className="card";
+
+        card.innerHTML=`
+
+        <img src="${article.urlToImage || 'assets/no-image.png'}">
+
+        <div class="content">
+
+            <h2>${article.title}</h2>
+
+            <p class="source">${article.source.name}</p>
+
+            <p>${new Date(article.publishedAt).toLocaleDateString()}</p>
+
+            <p>${article.description || ""}</p>
+
+            <a href="${article.url}" target="_blank">Read More →</a>
+
         </div>
 
-        <a
-          href="${article.url}"
-          target="_blank"
-          class="read-more"
-        >
-          Read More
-        </a>
+        `;
 
-      </div>
-    `;
+        newsContainer.appendChild(card);
 
-    newsContainer.appendChild(card);
-  });
+    });
+
 }
 
-// ====================
-// Category Buttons
-// ====================
+// Search Button
+searchBtn.addEventListener("click",()=>{
 
-categoryButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    categoryButtons.forEach((btn) =>
-      btn.classList.remove("active")
-    );
+    const keyword=searchInput.value.trim();
 
-    button.classList.add("active");
+    if(keyword){
 
-    currentCategory = button.dataset.category;
+        searchNews(keyword);
 
-    searchInput.value = "";
-
-    fetchTopHeadlines(currentCategory);
-  });
-});
-
-// ====================
-// Search Debounce
-// ====================
-
-let debounceTimer;
-
-searchInput.addEventListener("input", () => {
-  clearTimeout(debounceTimer);
-
-  debounceTimer = setTimeout(() => {
-    const keyword = searchInput.value.trim();
-
-    if (keyword) {
-      searchNews(keyword);
-    } else {
-      fetchTopHeadlines(currentCategory);
     }
-  }, 500);
+
 });
 
-// ====================
-// Initial Load
-// ====================
+// Category Buttons
+categoryButtons.forEach(button=>{
 
-loadCache();
-fetchTopHeadlines();
+    button.addEventListener("click",()=>{
 
+        loadTopHeadlines(button.dataset.category);
+
+    });
+
+});
+
+// Loader
+function showLoader(){
+
+    loader.classList.remove("hidden");
+
+}
+
+function hideLoader(){
+
+    loader.classList.add("hidden");
+
+}
+
+function showError(message){
+
+    error.textContent=message;
+
+}
+
+
+const savedTheme = localStorage.getItem("theme");
+
+if(savedTheme === "light"){
+    document.body.classList.add("light");
+    themeToggle.textContent = "🌙 Dark Mode";
+}else{
+    themeToggle.textContent = "☀️ Light Mode";
+}
+
+themeToggle.addEventListener("click",()=>{
+
+    document.body.classList.toggle("light");
+
+    if(document.body.classList.contains("light")){
+
+        themeToggle.textContent="🌙 Dark Mode";
+        localStorage.setItem("theme","light");
+
+    }else{
+
+        themeToggle.textContent="☀️ Light Mode";
+        localStorage.setItem("theme","dark");
+
+    }
+
+});
